@@ -1,8 +1,9 @@
 # Python Proxy Switcher
 
 [![CI](https://github.com/sgonzalezr94/python-proxy-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/sgonzalezr94/python-proxy-switcher/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/proxy-switcher)](https://pypi.org/project/proxy-switcher/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-[![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache%202.0-green)](https://github.com/sgonzalezr94/python-proxy-switcher/blob/main/LICENSE)
 
 **Rotate requests over a pool of proxies. Dead proxies are benched and retried automatically.**
 
@@ -32,10 +33,11 @@ print(resp.text)
 ## Install
 
 ```bash
-pip install "git+https://github.com/sgonzalezr94/python-proxy-switcher"
-# with SOCKS support
-pip install "proxy-switcher[socks] @ git+https://github.com/sgonzalezr94/python-proxy-switcher"
+pip install proxy-switcher
+pip install "proxy-switcher[socks]"   # with SOCKS support
 ```
+
+Latest `main`: `pip install "git+https://github.com/sgonzalezr94/python-proxy-switcher"`
 
 ## Proxy list format
 
@@ -168,4 +170,4 @@ switcher.get(url)
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](https://github.com/sgonzalezr94/python-proxy-switcher/blob/main/LICENSE)

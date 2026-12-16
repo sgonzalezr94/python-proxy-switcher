@@ -1,0 +1,25 @@
+name: Publish
+
+# Runs when a GitHub Release is published. Uses PyPI trusted publishing (no token):
+# configure it once at https://pypi.org/manage/account/publishing/
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Check tag matches package version
+        run: |
+          version=$(grep -Po '__version__ = "\K[^"]+' proxy_switcher/__init__.py)
+          test "${GITHUB_REF_NAME#v}" = "$version" || { echo "tag $GITHUB_REF_NAME != version $version"; exit 1; }
+      - run: pip install build && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
