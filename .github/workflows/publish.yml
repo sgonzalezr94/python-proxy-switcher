@@ -1,0 +1,27 @@
+name: Publish
+
+# Runs when a GitHub Release is published. Uses PyPI trusted publishing (no token):
+# configure it once at https://pypi.org/manage/account/publishing/
+# Actions are pinned to commit SHAs because this job can publish to PyPI; Dependabot bumps them.
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false  # no shared cache in the job that publishes
+      - name: Check tag matches package version
+        run: |
+          version=$(grep -Po '__version__ = "\K[^"]+' proxy_switcher/__init__.py)
+          test "${GITHUB_REF_NAME#v}" = "$version" || { echo "tag $GITHUB_REF_NAME != version $version"; exit 1; }
+      - run: uv build
+      # pypa's action (not `uv publish`) because it also uploads PEP 740 attestations
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
