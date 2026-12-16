@@ -2,6 +2,7 @@ name: Publish
 
 # Runs when a GitHub Release is published. Uses PyPI trusted publishing (no token):
 # configure it once at https://pypi.org/manage/account/publishing/
+# Actions are pinned to commit SHAs because this job can publish to PyPI; Dependabot bumps them.
 on:
   release:
     types: [published]
@@ -13,8 +14,8 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.x"
       - name: Check tag matches package version
@@ -22,4 +23,4 @@ jobs:
           version=$(grep -Po '__version__ = "\K[^"]+' proxy_switcher/__init__.py)
           test "${GITHUB_REF_NAME#v}" = "$version" || { echo "tag $GITHUB_REF_NAME != version $version"; exit 1; }
       - run: pip install build && python -m build
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
