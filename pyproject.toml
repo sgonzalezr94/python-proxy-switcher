@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "python-proxy-switcher"
+dynamic = ["version"]
+description = "Thread-safe rotating proxy pool for requests, with failure backoff and a concurrent proxy checker."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Sebastian Gonzalez R" }]
+keywords = ["proxy", "proxy-rotation", "proxy-switcher", "requests", "scraping", "socks5", "proxy-checker"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Internet :: Proxy Servers",
+    "Topic :: Internet :: WWW/HTTP",
+    "Typing :: Typed",
+]
+dependencies = ["requests>=2.32"]
+
+[project.optional-dependencies]
+socks = ["requests[socks]>=2.32"]
+
+[project.scripts]
+proxy-switcher = "proxy_switcher.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/sgonzalezr94/python-proxy-switcher"
+Issues = "https://github.com/sgonzalezr94/python-proxy-switcher/issues"
+
+[tool.hatch.version]
+path = "proxy_switcher/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["proxy_switcher"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

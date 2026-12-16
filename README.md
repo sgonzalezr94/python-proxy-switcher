@@ -1,45 +1,171 @@
 # Python Proxy Switcher
 
-A simple HTTP - Python proxy switcher (PPS).
+[![CI](https://github.com/sgonzalezr94/python-proxy-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/sgonzalezr94/python-proxy-switcher/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+[![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 
-## Setup
+**Rotate requests over a pool of proxies. Dead proxies are benched and retried automatically.**
 
-To be able to execute PPS, we'll need to setup our local environment by installing some of the dependencies this project needs.
+A small, dependency-light library (just `requests`) plus a fast concurrent proxy checker CLI.
+Built for scrapers, crawlers, API clients and anything that needs to spread traffic over many IPs
+without babysitting a flaky proxy list.
 
-You'll need to install [pipenv](https://pipenv-es.readthedocs.io/es/stable/), you can get it trough pip or direct installation with your OS app manager.
+```python
+from proxy_switcher import ProxySwitcher
 
-- Pip installation
+switcher = ProxySwitcher.from_file("proxies.txt")
+resp = switcher.get("https://api.ipify.org")  # next healthy proxy; on failure, retries on another
+print(resp.text)
+```
 
-  -     pip install pipenv
+## Features
 
-- APP Manager
+- **Automatic failover**: connection errors, timeouts and `407`/`429` responses switch to the next proxy and retry.
+- **Self-healing pool**: failed proxies cool down with exponential backoff (30s → 60s → … capped at 10 min) and rejoin on their own. One success clears the failure count.
+- **Thread-safe**: share one switcher across threads. Each thread gets its own pooled `requests.Session`.
+- **No global state**: proxies are passed per request. Nothing touches `os.environ`.
+- **HTTP, HTTPS, SOCKS4/5**, with `user:pass@` auth. Passwords are masked in logs and `repr`.
+- **Round-robin or random** rotation.
+- **Concurrent health checker**: test hundreds of proxies in seconds, from Python or the CLI.
+- Fully typed (`py.typed`), tested on Python 3.10–3.14.
 
-  -     sudo apt install software-properties-common python-software-properties
-        sudo add-apt-repository ppa:pypa/ppa
-        sudo apt update
-        sudo apt install pipenv
+## Install
 
-After installing the dependencies, we will need to install the packages we are going to use.
+```bash
+pip install "git+https://github.com/sgonzalezr94/python-proxy-switcher"
+# with SOCKS support
+pip install "python-proxy-switcher[socks] @ git+https://github.com/sgonzalezr94/python-proxy-switcher"
+```
 
-    python3 -m pipenv install
+## Proxy list format
 
-This will install the packages registered in the Pipfile.
+One proxy per line (commas and spaces also work). `#` starts a comment. A missing scheme means `http://`.
 
-After we have installed the required packages, we need toactivate the shell to interact with the virtualenv we just created.
+```text
+# proxies.txt
+190.53.46.11:38525
+http://24.172.82.94:53281
+http://user:secret@10.0.0.5:3128
+socks5h://user:secret@10.0.0.6:1080   # socks5h = DNS resolved by the proxy
+```
 
-    pipenv shell
-    python3 --version
+## Usage
 
-This will spawn a new shell subprocess, which can be deactivated by using `exit`.
+### Library
 
-## How to use PPS
+```python
+from proxy_switcher import NoProxyAvailable, ProxySwitcher
 
-Now that you have everything set-up, you can checkout `request_proxy_jumping.py` where you'll find a short example of the way PPS is used. In here we interact with environment variables defined in a `.env` file. You'll see an example of it on `.env.example`.
+switcher = ProxySwitcher(
+    ["190.53.46.11:38525", "socks5://10.0.0.6:1080"],
+    strategy="round_robin",  # or "random"
+    cooldown=30.0,  # base bench time after a failure, in seconds
+    timeout=10.0,  # default per-request timeout
+)
 
-To execute this file you'll just need to run:
+# Optional warm-up: probe everything concurrently, bench the dead ones.
+live = switcher.check()
+print(f"{len(live)}/{len(switcher)} proxies alive, fastest: {live[0] if live else None}")
 
-    python3 request_proxy_jumping.py
+try:
+    resp = switcher.get("https://example.com", headers={"User-Agent": "my-bot"}, retries=3)
+    resp = switcher.post("https://example.com/api", json={"q": 1})
+    resp = switcher.request("PUT", "https://example.com/x", retry_statuses={403, 407, 429, 503})
+except NoProxyAvailable:
+    ...  # every proxy is cooling down
+```
+
+Any extra keyword argument goes straight to `requests.Session.request` (`headers`, `json`, `params`, `cookies`, ...).
+
+**Bring your own HTTP client.** Use the pool for rotation and health tracking only:
+
+```python
+proxy = switcher.next()
+try:
+    r = httpx.get(url, proxy=proxy.url)
+    switcher.mark_ok(proxy)
+except httpx.TransportError:
+    switcher.mark_failed(proxy)
+```
+
+**Many threads at once:**
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+with ThreadPoolExecutor(16) as pool:
+    pages = list(pool.map(lambda u: switcher.get(u).text, urls))
+```
+
+### CLI: check a proxy list
+
+```console
+$ proxy-switcher proxies.txt > working.txt
+    212 ms  http://24.172.82.94:53281
+    480 ms  http://user:***@10.0.0.5:3128
+2/4 proxies working
+```
+
+Working proxies go to **stdout**, fastest first, so you can pipe them into a file or another tool.
+Latencies and the summary go to **stderr**. Exits `1` if nothing works.
+
+```text
+proxy-switcher FILE [--url URL] [--timeout SECONDS] [--workers N]
+  FILE        proxy list, '-' reads stdin
+  --url       URL fetched through each proxy (default https://api.ipify.org)
+  --timeout   seconds per proxy (default 10)
+  --workers   concurrent checks (default 32)
+```
+
+## API
+
+| | |
+|---|---|
+| `ProxySwitcher(proxies, *, strategy, cooldown, timeout)` | Pool from strings or `Proxy` objects. Duplicates are dropped. |
+| `ProxySwitcher.from_file(path, **kw)` | Load a proxy list file. |
+| `.request(method, url, *, retries=3, retry_statuses=(407, 429), **kw)` | Send through the pool with failover. `.get()` / `.post()` are shortcuts. |
+| `.next()` | Next healthy `Proxy`. Raises `NoProxyAvailable` if all are benched. |
+| `.mark_ok(proxy)` / `.mark_failed(proxy)` | Report results when using your own client. |
+| `.check(url=..., workers=32)` | Probe the whole pool, bench dead proxies, return live ones fastest first. |
+| `.available` | Proxies not currently cooling down. |
+| `check_proxies(proxies, url, timeout, workers)` | `[(Proxy, latency or None), ...]` in input order. |
+| `parse_proxies(text)` / `Proxy.parse(str)` | Parse and validate. Raise `ValueError` on bad input. |
+| `Proxy.url`, `.mapping`, `.failures` | Raw URL, `requests`-style `proxies=` dict, consecutive failures. |
 
 ## Good to know
 
-This switcher will use a list of available proxies that you provide, including the ports where this IP's respond for your desired protocol. Please take in consideration the type of request you want to perform.
+- HTTPS requests go through the proxy with `CONNECT`, so an `http://` proxy URL is right for HTTPS targets too.
+- Retries also apply to read timeouts. For non-idempotent requests (e.g. a `POST` that creates something), pass `retries=0` or make the endpoint idempotent.
+- Free public proxies die often. Run `proxy-switcher` on the list first, or call `switcher.check()` at startup.
+
+## Development
+
+```bash
+git clone https://github.com/sgonzalezr94/python-proxy-switcher && cd python-proxy-switcher
+python -m venv .venv && . .venv/bin/activate
+pip install -e . ruff
+python -m unittest discover -s tests -v   # spins up a local fake proxy, no network needed
+ruff check . && ruff format --check .
+```
+
+Issues and pull requests are welcome.
+
+### Upgrading from 0.1
+
+`set_proxy()` / `reset()` used to set `HTTP_PROXY`/`HTTPS_PROXY` environment variables. That is
+process-global and not thread-safe, and it gave `HTTPS_PROXY` the wrong scheme. Replace:
+
+```python
+# 0.1
+switcher.set_proxy()
+requests.get(url)
+
+# 0.2
+switcher.get(url)
+```
+
+`PROXY_LIST` / `PORT_LIST` become a single list of `host:port` entries. The `numpy` and `python-dotenv` dependencies are gone.
+
+## License
+
+[Apache 2.0](LICENSE)
