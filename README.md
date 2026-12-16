@@ -109,6 +109,7 @@ except httpx.TransportError:
 import asyncio
 import httpx
 
+
 async def fetch(url: str) -> httpx.Response:
     proxy = switcher.next()
     try:
@@ -121,8 +122,10 @@ async def fetch(url: str) -> httpx.Response:
     switcher.mark_ok(proxy)
     return resp
 
+
 async def main():
     return await asyncio.gather(*(fetch(u) for u in urls), return_exceptions=True)
+
 
 responses = asyncio.run(main())
 ```
