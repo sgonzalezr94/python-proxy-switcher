@@ -11,6 +11,12 @@ A small, dependency-light library (just `requests`) plus a fast concurrent proxy
 Built for scrapers, crawlers, API clients and anything that needs to spread traffic over many IPs
 without babysitting a flaky proxy list.
 
+![proxy-switcher CLI checking a proxy list](https://raw.githubusercontent.com/sgonzalezr94/python-proxy-switcher/main/.github/media/demo.gif)
+
+```bash
+pip install proxy-switcher
+```
+
 ```python
 from proxy_switcher import ProxySwitcher
 
@@ -29,6 +35,13 @@ print(resp.text)
 - **Round-robin or random** rotation.
 - **Concurrent health checker**: test hundreds of proxies in seconds, from Python or the CLI.
 - Fully typed (`py.typed`), tested on Python 3.10–3.14.
+
+## Why not just `random.choice(proxies)`?
+
+That works until a proxy dies. Then every request that lands on it fails, and you end up writing
+retry loops, a "dead proxy" set, and a timer to give it another chance, with a lock once threads
+show up. This is that code, tested. Scrapy users have middlewares for this; `proxy-switcher` is
+for everything else built on `requests` (or any client, see [Bring your own HTTP client](#library)).
 
 ## Install
 
@@ -155,7 +168,8 @@ The project uses [uv](https://docs.astral.sh/uv/). `uv.lock` pins the dev tools 
 
 Issues and pull requests are welcome.
 
-### Upgrading from 0.1
+<details>
+<summary><b>Upgrading from 0.1</b></summary>
 
 `set_proxy()` / `reset()` used to set `HTTP_PROXY`/`HTTPS_PROXY` environment variables. That is
 process-global and not thread-safe, and it gave `HTTPS_PROXY` the wrong scheme. Replace:
@@ -170,6 +184,8 @@ switcher.get(url)
 ```
 
 `PROXY_LIST` / `PORT_LIST` become a single list of `host:port` entries. The `numpy` and `python-dotenv` dependencies are gone.
+
+</details>
 
 ## License
 

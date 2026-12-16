@@ -39,6 +39,9 @@ Issues = "https://github.com/sgonzalezr94/python-proxy-switcher/issues"
 [tool.hatch.version]
 path = "proxy_switcher/__init__.py"
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/.github"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["proxy_switcher"]
 
