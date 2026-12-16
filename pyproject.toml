@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "python-proxy-switcher"
+name = "proxy-switcher"
 dynamic = ["version"]
 description = "Thread-safe rotating proxy pool for requests, with failure backoff and a concurrent proxy checker."
 readme = "README.md"

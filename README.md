@@ -34,7 +34,7 @@ print(resp.text)
 ```bash
 pip install "git+https://github.com/sgonzalezr94/python-proxy-switcher"
 # with SOCKS support
-pip install "python-proxy-switcher[socks] @ git+https://github.com/sgonzalezr94/python-proxy-switcher"
+pip install "proxy-switcher[socks] @ git+https://github.com/sgonzalezr94/python-proxy-switcher"
 ```
 
 ## Proxy list format
