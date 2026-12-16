@@ -1,7 +1,7 @@
 # Python Proxy Switcher
 
 [![CI](https://github.com/sgonzalezr94/python-proxy-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/sgonzalezr94/python-proxy-switcher/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/proxy-switcher)](https://pypi.org/project/proxy-switcher/)
+[![PyPI](https://img.shields.io/pypi/v/proxy-switcher?label=pypi)](https://pypi.org/project/proxy-switcher/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](https://github.com/sgonzalezr94/python-proxy-switcher/blob/main/LICENSE)
 
