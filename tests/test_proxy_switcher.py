@@ -1,4 +1,5 @@
 import io
+import json
 import socket
 import threading
 import unittest
@@ -132,6 +133,20 @@ class ProxySwitcherTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(out.getvalue(), f"http://{self.good}\n")
         self.assertIn("1/2 proxies working", err.getvalue())
+        self.assertNotIn("checked", err.getvalue())  # no progress when stderr is not a TTY
+
+    def test_cli_json_and_progress(self):
+        out, err = io.StringIO(), io.StringIO()
+        err.isatty = lambda: True
+        stdin = io.StringIO(f"{self.dead}\n{self.good}\n")
+        with mock.patch("sys.stdin", stdin), redirect_stdout(out), redirect_stderr(err):
+            code = main(["-", "--url", "http://example.test/", "--timeout", "2", "--json"])
+        self.assertEqual(code, 0)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([r["proxy"] for r in rows], [f"http://{self.good}", f"http://{self.dead}"])
+        self.assertIsInstance(rows[0]["latency_ms"], int)
+        self.assertIsNone(rows[1]["latency_ms"])
+        self.assertIn("checked 2/2, 1 working", err.getvalue())
 
 
 if __name__ == "__main__":

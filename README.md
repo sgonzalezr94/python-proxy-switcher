@@ -103,6 +103,33 @@ except httpx.TransportError:
     switcher.mark_failed(proxy)
 ```
 
+**Async (httpx):** `next()`, `mark_ok()` and `mark_failed()` only hold a lock for a moment, so they are safe to call from async code.
+
+```python
+import asyncio
+import httpx
+
+
+async def fetch(url: str) -> httpx.Response:
+    proxy = switcher.next()
+    try:
+        # httpx binds the proxy to the client, so one client per proxy
+        async with httpx.AsyncClient(proxy=proxy.url, timeout=10) as client:
+            resp = await client.get(url)
+    except httpx.TransportError:
+        switcher.mark_failed(proxy)
+        raise
+    switcher.mark_ok(proxy)
+    return resp
+
+
+async def main():
+    return await asyncio.gather(*(fetch(u) for u in urls), return_exceptions=True)
+
+
+responses = asyncio.run(main())
+```
+
 **Many threads at once:**
 
 ```python
@@ -124,14 +151,27 @@ $ proxy-switcher proxies.txt > working.txt
 No install needed with [uv](https://docs.astral.sh/uv/): `uvx proxy-switcher proxies.txt`.
 
 Working proxies go to **stdout**, fastest first, so you can pipe them into a file or another tool.
-Latencies and the summary go to **stderr**. Exits `1` if nothing works.
+Latencies, the summary and a live `checked N/M` progress line (terminal only) go to **stderr**.
+Exits `1` if nothing works.
+
+`--json` prints one object per line, working proxies first (fastest first), then dead ones:
+
+```console
+$ proxy-switcher proxies.txt --json 2>/dev/null | jq -r 'select(.latency_ms < 500) | .proxy'
+```
+
+```json
+{"proxy": "http://24.172.82.94:53281", "latency_ms": 212}
+{"proxy": "http://190.53.46.11:38525", "latency_ms": null}
+```
 
 ```text
-proxy-switcher FILE [--url URL] [--timeout SECONDS] [--workers N]
+proxy-switcher FILE [--url URL] [--timeout SECONDS] [--workers N] [--json]
   FILE        proxy list, '-' reads stdin
   --url       URL fetched through each proxy (default https://api.ipify.org)
   --timeout   seconds per proxy (default 10)
   --workers   concurrent checks (default 32)
+  --json      one JSON object per proxy on stdout, dead ones included (latency_ms: null)
 ```
 
 ## API
@@ -145,7 +185,7 @@ proxy-switcher FILE [--url URL] [--timeout SECONDS] [--workers N]
 | `.mark_ok(proxy)` / `.mark_failed(proxy)` | Report results when using your own client. |
 | `.check(url=..., workers=32)` | Probe the whole pool, bench dead proxies, return live ones fastest first. |
 | `.available` | Proxies not currently cooling down. |
-| `check_proxies(proxies, url, timeout, workers)` | `[(Proxy, latency or None), ...]` in input order. |
+| `check_proxies(proxies, url, timeout, workers, on_result=None)` | `[(Proxy, latency or None), ...]` in input order. `on_result(proxy, latency)` fires as each check finishes. |
 | `parse_proxies(text)` / `Proxy.parse(str)` | Parse and validate. Raise `ValueError` on bad input. |
 | `Proxy.url`, `.mapping`, `.failures` | Raw URL, `requests`-style `proxies=` dict, consecutive failures. |
 

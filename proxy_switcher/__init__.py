@@ -6,8 +6,8 @@ import functools
 import random
 import threading
 import time
-from collections.abc import Collection, Iterable
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Collection, Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -84,8 +84,12 @@ def check_proxies(
     url: str = DEFAULT_CHECK_URL,
     timeout: float = 10.0,
     workers: int = 32,
+    on_result: Callable[[Proxy, float | None], None] | None = None,
 ) -> list[tuple[Proxy, float | None]]:
-    """Probe proxies concurrently. Returns ``(proxy, latency_seconds or None if dead)`` in input order."""
+    """Probe proxies concurrently. Returns ``(proxy, latency_seconds or None if dead)`` in input order.
+
+    ``on_result(proxy, latency)`` is called in the calling thread as each probe finishes.
+    """
     pool = _coerce(proxies)
 
     def probe(proxy: Proxy) -> float | None:
@@ -98,7 +102,11 @@ def check_proxies(
         return time.perf_counter() - start
 
     with ThreadPoolExecutor(max(1, min(workers, len(pool)))) as executor:
-        return list(zip(pool, executor.map(probe, pool), strict=True))
+        futures = {executor.submit(probe, p): p for p in pool}
+        if on_result:
+            for future in as_completed(futures):
+                on_result(futures[future], future.result())
+        return [(p, f.result()) for f, p in futures.items()]
 
 
 def _alive(results: Iterable[tuple[Proxy, float | None]]) -> list[tuple[Proxy, float]]:
