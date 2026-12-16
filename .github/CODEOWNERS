@@ -1,0 +1,2 @@
+# Only the owner can approve pull requests (branch protection requires code owner review).
+* @sgonzalezr94
