@@ -26,6 +26,9 @@ dependencies = ["requests>=2.32"]
 [project.optional-dependencies]
 socks = ["requests[socks]>=2.32"]
 
+[dependency-groups]
+dev = ["ruff==0.17.7"]  # pinned: new ruff releases change formatting
+
 [project.scripts]
 proxy-switcher = "proxy_switcher.__main__:main"
 

@@ -33,11 +33,11 @@ print(resp.text)
 ## Install
 
 ```bash
-pip install proxy-switcher
-pip install "proxy-switcher[socks]"   # with SOCKS support
+uv add proxy-switcher                # or: pip install proxy-switcher
+uv add "proxy-switcher[socks]"       # with SOCKS support
 ```
 
-Latest `main`: `pip install "git+https://github.com/sgonzalezr94/python-proxy-switcher"`
+Latest `main`: `uv add "git+https://github.com/sgonzalezr94/python-proxy-switcher"`
 
 ## Proxy list format
 
@@ -108,6 +108,8 @@ $ proxy-switcher proxies.txt > working.txt
 2/4 proxies working
 ```
 
+No install needed with [uv](https://docs.astral.sh/uv/): `uvx proxy-switcher proxies.txt`.
+
 Working proxies go to **stdout**, fastest first, so you can pipe them into a file or another tool.
 Latencies and the summary go to **stderr**. Exits `1` if nothing works.
 
@@ -144,11 +146,12 @@ proxy-switcher FILE [--url URL] [--timeout SECONDS] [--workers N]
 
 ```bash
 git clone https://github.com/sgonzalezr94/python-proxy-switcher && cd python-proxy-switcher
-python -m venv .venv && . .venv/bin/activate
-pip install -e . ruff
-python -m unittest discover -s tests -v   # spins up a local fake proxy, no network needed
-ruff check . && ruff format --check .
+uv sync                                           # .venv with the package + dev tools
+uv run python -m unittest discover -s tests -v    # local fake proxy, no network needed
+uv run ruff check . && uv run ruff format --check .
 ```
+
+The project uses [uv](https://docs.astral.sh/uv/). `uv.lock` pins the dev tools so local and CI results match.
 
 Issues and pull requests are welcome.
 
